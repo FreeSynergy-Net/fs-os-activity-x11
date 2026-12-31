@@ -51,10 +51,24 @@ impl X11Screen {
         }
     }
 
+    /// `XRes` names the client in the pid namespace of the X SERVER, but /proc is read in OURS: when the two differ (a server in another
+    /// container, a sandbox), a foreign window's pid could name one of our processes. Fail closed: a server pid or a namespace that cannot
+    /// be read counts as different.
+    fn same_pid_namespace(&self) -> bool {
+        let server = self
+            .display
+            .server_pid()
+            .and_then(|pid| self.processes.pid_namespace_of(pid));
+        matches!((server, self.processes.own_pid_namespace()), (Some(theirs), Some(ours)) if theirs == ours)
+    }
+
     /// The program of the window when it is ours (the server names the process, the OS names the file).
     /// A trusted window is judged foreign before anything else, so an own-window grab never reaches it.
     fn ours(&self, window: u64) -> Option<ProgramName> {
         if self.trusted.is_trusted(window) {
+            return None;
+        }
+        if !self.same_pid_namespace() {
             return None;
         }
         // The pid is read from the server BEFORE the first start-time read, and asked again after the judge: a window id that changed

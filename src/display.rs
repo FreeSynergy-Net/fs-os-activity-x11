@@ -47,6 +47,10 @@ pub trait Display: Send + Sync {
     /// Minimized, covered by a mapped window above it in the stacking order (override-redirect windows included), or clear.
     fn view(&self, window: u64) -> Option<WindowView>;
 
+    /// The process id of the X server itself, as the OS names it in OUR pid namespace (the peer credentials of the connection; only a
+    /// local unix-socket server has them). `None` when they cannot be read: the part then judges every window foreign.
+    fn server_pid(&self) -> Option<u32>;
+
     /// The window's own pixels as the server hands them out.
     fn get_image(&self, window: u64) -> Option<Bgrx>;
 }

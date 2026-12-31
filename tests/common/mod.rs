@@ -14,6 +14,10 @@ use fs_os_activity_x11::{Bgrx, Display, Geometry, Install, Processes, TrustedWin
 pub const BOOT: &str = "0123456789abcdef0123456789abcdef";
 pub const ROOT: &str = "/opt/freesynergy";
 pub const OWN_UID: u32 = 1000;
+/// The pid of the scripted X server.
+pub const SERVER_PID: u32 = 1;
+/// The pid namespace of the asker and (by default) of the server.
+pub const OWN_NAMESPACE: u64 = 4_026_531_836;
 
 pub fn name(text: &str) -> ProgramName {
     ProgramName::parse(text).expect("a program name")
@@ -52,6 +56,8 @@ pub struct FakeDisplay {
     pub available: bool,
     /// In the stacking order, bottom to top.
     pub windows: Vec<(u64, Win)>,
+    /// The pid of the server as the OS names it for us.
+    pub server: Option<u32>,
     pub asked: std::sync::Mutex<HashMap<u64, u32>>,
 }
 
@@ -82,6 +88,9 @@ impl Display for FakeDisplay {
             found.pid
         }
     }
+    fn server_pid(&self) -> Option<u32> {
+        self.server
+    }
     fn geometry(&self, window: u64) -> Option<Geometry> {
         Some(self.find(window)?.geometry)
     }
@@ -109,7 +118,6 @@ pub struct Proc {
     pub identity: (u64, u64),
 }
 
-#[derive(Default)]
 pub struct FakeProcesses {
     pub procs: HashMap<u32, Proc>,
     pub links: HashMap<PathBuf, PathBuf>,
@@ -117,12 +125,39 @@ pub struct FakeProcesses {
     pub file_ids: HashMap<PathBuf, (u64, u64)>,
     /// Paths a user can write (not root-owned, or group/other-writable).
     pub writable: Vec<PathBuf>,
+    /// The pid namespace per process; a process not listed is in the asker's one, `None` = unreadable.
+    pub namespaces: HashMap<u32, Option<u64>>,
+    /// The asker's own pid namespace; `None` = unreadable.
+    pub own_namespace: Option<u64>,
     pub looks: Mutex<HashMap<u32, usize>>,
+}
+
+impl Default for FakeProcesses {
+    fn default() -> Self {
+        Self {
+            procs: HashMap::new(),
+            links: HashMap::new(),
+            file_ids: HashMap::new(),
+            writable: Vec::new(),
+            namespaces: HashMap::new(),
+            own_namespace: Some(OWN_NAMESPACE),
+            looks: Mutex::default(),
+        }
+    }
 }
 
 impl Processes for FakeProcesses {
     fn own_uid(&self) -> u32 {
         OWN_UID
+    }
+    fn own_pid_namespace(&self) -> Option<u64> {
+        self.own_namespace
+    }
+    fn pid_namespace_of(&self, pid: u32) -> Option<u64> {
+        self.namespaces
+            .get(&pid)
+            .copied()
+            .unwrap_or(Some(OWN_NAMESPACE))
     }
     fn exe_of(&self, pid: u32) -> Option<PathBuf> {
         Some(self.procs.get(&pid)?.exe.clone())
@@ -210,6 +245,17 @@ pub fn part_with(
     trusted: Vec<u64>,
     tweak: impl FnOnce(&mut FakeProcesses),
 ) -> X11Screen {
+    part_served(available, windows, procs, trusted, Some(SERVER_PID), tweak)
+}
+
+pub fn part_served(
+    available: bool,
+    windows: Vec<(u64, Win)>,
+    procs: Vec<(u32, Proc)>,
+    trusted: Vec<u64>,
+    server: Option<u32>,
+    tweak: impl FnOnce(&mut FakeProcesses),
+) -> X11Screen {
     let mut processes = FakeProcesses {
         procs: procs.into_iter().collect(),
         ..FakeProcesses::default()
@@ -219,6 +265,7 @@ pub fn part_with(
         Box::new(FakeDisplay {
             available,
             windows,
+            server,
             asked: Mutex::default(),
         }),
         Box::new(processes),

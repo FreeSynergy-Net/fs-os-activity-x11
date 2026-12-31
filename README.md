@@ -18,6 +18,8 @@ Windows and cover come from `QueryTree` of the root, the server's own stacking o
 
 A compositing manager's overlay window covers everything, so on such a session every take answers `Covered` (the part fails closed).
 
+XRes names the client in the pid namespace of the X server, but `/proc` is read in ours, so a pid from another namespace could name one of our processes. We refuse on a mismatch (the namespace of the server, found through the peer credentials of the connection, must equal ours) and when it cannot be read, so a server in another container is never ours and every window of it is foreign.
+
 No XRes extension means `Away`, never a fallback. A foreign window answers its facts as `Foreign` and gets no consent (`Away(no-screen)`: there is no trusted prompt for other programs' windows yet). Our own windows are consented as `OwnWindow`.
 
 X11 has no isolation between clients: any client of the same display can read or draw over another's window. This part protects the take, not the window.

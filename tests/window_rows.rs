@@ -237,3 +237,56 @@ fn window_request(id: u64) -> ConsentRequest {
         take: TakeId([7; 16]),
     }
 }
+
+#[test]
+fn a_server_in_the_same_pid_namespace_is_judged_as_before() {
+    let screen = part_served(
+        true,
+        vec![(10, win(100, 4))],
+        vec![(100, ours_proc("fs-people"))],
+        vec![],
+        Some(SERVER_PID),
+        |p| {
+            p.namespaces.insert(SERVER_PID, Some(OWN_NAMESPACE));
+        },
+    );
+    assert_eq!(owner(&screen, 10), WindowOwner::Ours);
+}
+
+#[test]
+fn a_server_in_another_pid_namespace_makes_every_window_foreign() {
+    let screen = one(win(100, 4), ours_proc("fs-people"), |p| {
+        p.namespaces.insert(SERVER_PID, Some(OWN_NAMESPACE + 1));
+    });
+    assert_eq!(owner(&screen, 10), WindowOwner::Foreign);
+    assert!(screen.window_of(&name("people")).is_err());
+}
+
+#[test]
+fn an_unreadable_server_namespace_is_foreign() {
+    let screen = one(win(100, 4), ours_proc("fs-people"), |p| {
+        p.namespaces.insert(SERVER_PID, None);
+    });
+    assert_eq!(owner(&screen, 10), WindowOwner::Foreign);
+}
+
+#[test]
+fn an_unreadable_own_namespace_is_foreign() {
+    let screen = one(win(100, 4), ours_proc("fs-people"), |p| {
+        p.own_namespace = None;
+    });
+    assert_eq!(owner(&screen, 10), WindowOwner::Foreign);
+}
+
+#[test]
+fn an_unknown_server_pid_is_foreign() {
+    let screen = part_served(
+        true,
+        vec![(10, win(100, 4))],
+        vec![(100, ours_proc("fs-people"))],
+        vec![],
+        None,
+        |_| {},
+    );
+    assert_eq!(owner(&screen, 10), WindowOwner::Foreign);
+}

@@ -12,6 +12,12 @@ pub trait Processes: Send + Sync {
     /// The executable of the process as the OS names it (`/proc/<pid>/exe`); a deleted file ends in `" (deleted)"`.
     fn exe_of(&self, pid: u32) -> Option<PathBuf>;
 
+    /// The pid namespace of the asker (this process): the inode of `/proc/self/ns/pid`. `None` when it cannot be read.
+    fn own_pid_namespace(&self) -> Option<u64>;
+
+    /// The pid namespace of a process: the inode of `/proc/<pid>/ns/pid`. `None` when it cannot be read (no right, or the process is gone).
+    fn pid_namespace_of(&self, pid: u32) -> Option<u64>;
+
     /// The user id that owns the process.
     fn uid_of(&self, pid: u32) -> Option<u32>;
 

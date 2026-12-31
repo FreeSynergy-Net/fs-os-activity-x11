@@ -16,7 +16,7 @@ fs-core-time = { version = "0.4.0", registry = "freesynergy" }
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 # Foreign crates, used unchanged: the pure-Rust X11 client (with the XRes extension) and the safe system calls.
 x11rb = { version = "0.13", features = ["res"] }
-rustix = { version = "1", default-features = false, features = ["process", "std"] }
+rustix = { version = "1", default-features = false, features = ["net", "process", "std"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 tempfile = "3"

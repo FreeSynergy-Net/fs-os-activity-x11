@@ -194,6 +194,12 @@ impl Display for XDisplay {
         })
     }
 
+    fn server_pid(&self) -> Option<u32> {
+        // SO_PEERCRED of the connection: the kernel names the peer, translated into our pid namespace. A TCP server has none.
+        let credentials = rustix::net::sockopt::socket_peercred(self.connection.stream()).ok()?;
+        u32::try_from(credentials.pid.as_raw_nonzero().get()).ok()
+    }
+
     fn get_image(&self, window: u64) -> Option<Bgrx> {
         let id = u32::try_from(window).ok()?;
         let own = self.geometry(window)?;

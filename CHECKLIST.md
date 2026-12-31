@@ -2,6 +2,7 @@
 
 Open items of this repo.
 
+- [ ] L1: before the first tag the repo needs an approval repo and the R7 pin in the tool data (`fs-tool-release`), and a release caller workflow.
 - [ ] Signature of the binaries: when release signing of our binaries exists (the package signature on Linux, Authenticode on Windows), "ours" additionally needs our publisher (the owning package is ours and verified).
 - [ ] Consent for foreign windows: the portal or our own prompt; until then a foreign window is `Away(no-screen)`.
 - [ ] Trusted windows (the core's rule SW-2): this part measures no trusted fact yet, so it must not be switched on for real before it does.

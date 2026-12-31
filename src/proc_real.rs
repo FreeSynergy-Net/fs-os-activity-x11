@@ -20,6 +20,16 @@ impl Processes for ProcFs {
         std::fs::read_link(format!("/proc/{pid}/exe")).ok()
     }
 
+    fn own_pid_namespace(&self) -> Option<u64> {
+        let meta = std::fs::metadata("/proc/self/ns/pid").ok()?;
+        Some(meta.ino())
+    }
+
+    fn pid_namespace_of(&self, pid: u32) -> Option<u64> {
+        let meta = std::fs::metadata(format!("/proc/{pid}/ns/pid")).ok()?;
+        Some(meta.ino())
+    }
+
     fn uid_of(&self, pid: u32) -> Option<u32> {
         std::fs::metadata(format!("/proc/{pid}"))
             .ok()
